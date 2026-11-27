@@ -14,10 +14,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
-    private final String secret;
+    private final SecretKey signingKey;
 
     public JwtService(@Value("${app.jwt.secret}") String secret) {
-        this.secret = secret;
+        if (secret == null || secret.isBlank() || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("JWT_SECRET must contain at least 32 UTF-8 bytes and must not be blank");
+        }
+        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(User user) {
@@ -26,7 +29,7 @@ public class JwtService {
                 .subject(user.getEmail())
                 .issuedAt(java.util.Date.from(now))
                 .expiration(java.util.Date.from(now.plus(24, ChronoUnit.HOURS)))
-                .signWith(getSigningKey())
+                .signWith(signingKey)
                 .compact();
     }
 
@@ -40,17 +43,10 @@ public class JwtService {
 
     private Claims getClaims(String token) {
         return Jwts.parser()
-                .verifyWith(getSigningKey())
+                .verifyWith(signingKey)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
     }
 
-    private SecretKey getSigningKey() {
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (keyBytes.length < 32) {
-            throw new IllegalStateException("JWT_SECRET must contain at least 32 characters");
-        }
-        return Keys.hmacShaKeyFor(keyBytes);
-    }
 }

@@ -37,7 +37,7 @@ spring.datasource.username=finance_user
 spring.datasource.password=finance_password
 ```
 
-The API signs JWTs using the `JWT_SECRET` environment variable. Set a unique secret of at least 32 characters before starting the application:
+The API signs JWTs using the `JWT_SECRET` environment variable. Set a unique, nonblank secret of at least 32 UTF-8 bytes before starting the application. Invalid secrets now prevent startup:
 
 ```bash
 export JWT_SECRET='replace-with-a-long-random-development-secret'
@@ -88,6 +88,8 @@ Log in with the same request shape:
 ```http
 POST /api/auth/login
 ```
+
+Registration passwords must contain at least 8 characters and at most 72 UTF-8 bytes (non-ASCII characters can use multiple bytes).
 
 Both endpoints return an email and JWT token:
 
@@ -149,7 +151,7 @@ Transaction request:
 }
 ```
 
-`amount` must be positive. Valid transaction types are `INCOME` and `EXPENSE`. `description` is optional.
+`amount` must be positive, with at most 17 integer digits and two decimal places. Excess precision is rejected rather than rounded. Valid transaction types are `INCOME` and `EXPENSE`. `description` is optional.
 
 Combine the available filters as needed:
 
@@ -198,12 +200,18 @@ Run the test suite with:
 ./mvnw test
 ```
 
-The project currently includes focused authentication service tests. Future work should add service tests for category ownership, transaction filtering, budget limits, and analytics calculations, followed by integration tests with PostgreSQL/Testcontainers.
+Use a full JDK 25, not just a Java 25 runtime. Set `JAVA_HOME` to that JDK if your default compiler is older.
+
+The application context test uses Testcontainers with a disposable PostgreSQL 17 database. Docker must be running and accessible to the current user; the first run downloads the database image. Tests do not use the development database or require a real JWT secret.
+
+Focused tests cover authentication, monetary precision and bounds, UTF-8 password limits, JWT signing and startup validation, and database conflict responses. Run these without Docker using `./mvnw -Dtest=AuthServiceTest,RequestValidationTest,JwtServiceTest,GlobalExceptionHandlerTest test`.
+
+Further coverage should exercise category ownership, transaction filtering, concurrent writes, and analytics calculations.
 
 ## Planned Improvements
 
 - Database migrations with Flyway
 - Pagination and sorting for transactions
 - OpenAPI/Swagger documentation
-- Expanded automated test coverage and Testcontainers
+- Expanded API and concurrency test coverage
 - React frontend
